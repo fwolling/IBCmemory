@@ -1,4 +1,4 @@
-# IBC – Intra-Body Communication game board
+# IBCmemory V1.0 – Source Code
 
 Two players wear wristbands. Each wristband sends its colour (RED or BLUE)
 as a weak 125 kHz signal into the wearer's body. When a player touches one
@@ -7,8 +7,8 @@ through the body. The board decodes **who** is touching each field:
 nobody, RED, BLUE, or both players at once (**PURPLE**). On top of this
 detection runs a cooperative memory game.
 
-This repository contains the firmware for both sides plus host tools,
-recordings and documentation:
+This folder contains the firmware for both sides, host tools for analysis,
+and the documentation:
 
 | Part | Hardware | Documentation |
 |------|----------|---------------|
@@ -17,7 +17,11 @@ recordings and documentation:
 | [`common/`](common/README.md) | – | the shared configuration and protocol headers |
 | [`docs/`](docs/README.md) | – | figures and the script that generates them |
 
-## How it works in one page
+In the code and the documentation, a **band** is a wristband transmitter
+(RED or BLUE) and a **field** is one of the 25 tiles of the board, named
+"row R module M".
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -46,16 +50,18 @@ locked to each other.
 
 ![Packet format](docs/figures/tx_packet.png)
 
-**Receiver.** An analog front-end per field (not part of this repository)
-turns the received carrier into a digital level. The ESP32-S3 samples all 25
-inputs at once, 5000 times per second, in a timer interrupt. A task
-condenses every millisecond into one bit (majority vote) and fits the known
-RED and BLUE packet templates to the last 500 ms of that history. A packet
-counts only if its burst cores carry carrier **and** its gaps are quiet. When
-both bands touch the same field, the receiver sees the logical OR of both
-envelopes. The field shows PURPLE once each colour has been confirmed at
-least twice within 800 ms, from single packets or from a joint fit of both
-templates (the "purple vote", see [Changelog](#changelog)).
+**Receiver.** An analog front-end per field (LC resonator, amplifier,
+envelope detector, Schmitt trigger; see the [main README](../../README.md))
+turns the received carrier into a digital level. The ESP32-S3 samples all
+25 inputs at once, 5000 times per second, in a timer interrupt. Two decode
+tasks, one per core, condense every millisecond into one bit (majority
+vote) and fit the known RED and BLUE packet templates to the last 500 ms of
+that history. A packet counts only if its burst cores carry carrier **and**
+its gaps are quiet. When both bands touch the same field, the receiver sees
+the logical OR of both envelopes. The field shows PURPLE once each colour
+has been confirmed at least twice within 800 ms, from single packets or
+from a joint fit of both templates (the "purple vote", see the
+[receiver README, section 6.6](receiver/README.md#66-what-is-displayed)).
 
 ![Two bands on one field](docs/figures/tx_superposition.png)
 
@@ -76,11 +82,22 @@ templates (the "purple vote", see [Changelog](#changelog)).
 | Time to show PURPLE | median 0.55 s, 90 % within 1.15 s (recorded, one person wearing both bands) |
 | Time to clear after release | at most 250 ms (quiet release) |
 
-The timing changed on 2026-11-23 from 20 ms to 10 ms bursts. The detector
-tolerances still come from the 20 ms version ("protocol v1"); most
-recordings in `receiver/rec/` use v1, the files `all25_10ms_*.bin` use
-the 10 ms protocol. See the [Changelog](#changelog) and the
-[receiver README](receiver/README.md#13-protocol-history-20-ms-v1-and-10-ms-bursts).
+An earlier version of the protocol used 20 ms bursts ("protocol v1"). The
+detector tolerances were tuned on recordings of that version and checked
+with recordings of the 10 ms protocol, see the
+[receiver README, section 13](receiver/README.md#13-protocol-history-20-ms-v1-and-10-ms-bursts).
+
+## Memory game
+
+The board shuffles 12 red, 12 blue and 1 rainbow card onto the 25 fields
+every round. Touching a hidden field reveals its colour for 500 ms. A pair
+is solved when one player touches two fields of their own colour at the
+same time, one with each hand. Twice per game, one red and one blue field
+turn purple and blink faster and faster: within 6 s both players have to
+touch them together. The rainbow field reveals the whole board for 1.5 s
+when it detects both bands. A mode button starts a new game or switches to
+a colour display that shows the detected band on every field. Details are
+in the [receiver README, section 10](receiver/README.md#10-the-memory-game).
 
 ## Quick start
 
@@ -89,6 +106,8 @@ newer (tested with 5.5.3). The receiver pulls the `espressif/led_strip`
 component automatically.
 
 ```sh
+cd src/v1.0
+
 # Wristbands (ESP32-C6). One build directory per colour, because the colour
 # is a CMake cache variable.
 cd transmitter
@@ -105,213 +124,40 @@ All timing, pins and modes are in one file,
 after changing the packet format, reflash **all** wristbands **and** the
 receiver.
 
-To look at the raw signals, switch the receiver to test mode
-(`IBC_GAME_MODE 0`) and run the live plotter, see
-[`receiver/tools/`](receiver/tools/README.md).
+To look at the raw signals, run the live plotter
+[`receiver/tools/plot_live.py`](receiver/tools/README.md). It works during
+the game (stream on request) and in test mode (`IBC_GAME_MODE 0`).
 
-## Repository layout
+## Folder layout
 
 ```
 common/                 shared configuration (ibc_config.h) and derived protocol (ibc_protocol.h)
 transmitter/            ESP-IDF project, wristband (ESP32-C6)
   main/main.c           packet builder and RMT transmitter
 receiver/               ESP-IDF project, game board (ESP32-S3)
-  main/main.c           sampling interrupt, ring buffer, decode task, LEDs, serial output
+  main/main.c           sampling interrupt, ring buffer, decode tasks, LEDs, serial output
   main/detector.c       template-matching detector, one instance per field
   main/game.c           memory game
   tools/                live plotter, bit-exact replay of recordings, detector simulation
-  rec/                  raw recordings of the receiver inputs
 docs/                   figures and their generator (make_figures.py)
 ```
 
-## Changelog
+## Known limitations
 
-### 2026-12-11: rainbow field with both bands one after the other
-
-* **Rainbow field** (`receiver/main/game.c`). Besides both bands at the
-  same time (purple), red and blue one after the other now also use a
-  rainbow field, when at most `GAME_RAINBOW_WINDOW_MS` = 5 s lie between
-  them (`common/ibc_config.h`; 0 = only at the same time). The log line
-  says which way it was used.
-
-### 2026-12-02: decoder keeps up with real time
-
-* **Cause of the backlog** (see 2026-11-30). Measured in a 2.5 h game
-  session with up to 17 fields coloured at once. The backlog did not depend
-  on the number of coloured fields. It came from one step of the detector:
-  after a long carrier run (a firm touch, or the receiver output stuck on
-  carrier) or under the LED noise of the victory rainbow, nearly every
-  phase fits both templates. The purple test then tried 64 × 64 blue/red
-  pairs per field every 10 ms, and none of them passed. One such field
-  took longer than real time to decode.
-* **Fix** (`receiver/main/detector.c`). Pairs that cannot pass are skipped
-  before testing: partners further apart than the purple overlap allows,
-  phases without 2 quiet ms around them, and pairs whose edges are not
-  quiet. The result is the same: the full detector state is identical after
-  every millisecond on all recordings (both protocol variants) and on
-  random signals. Replaying the session on the host with the measured cost
-  per packet models a backlog of at most 4 ms (before: 0.88 s; measured on
-  the board: 0.71 s).
-* **Decoding on both cores** (`receiver/main/main.c`). One decode task per
-  core, each for half of the inputs. Stream packets are put together by
-  their sender from the snapshots of both tasks. The detector output is
-  unchanged: the firmware output equals the host replay in 11 million
-  channel-packets except 21 (0.4 s on row 5 module 3, inside a 17 s run of
-  stuck carrier).
-
-### 2026-11-30: live view for both bands, stream in game mode
-
-* **`receiver/tools/plot_live.py` band view** (new default). Four graphs
-  for a full screen: Blue 1 / Red 1 follow the first field touched with each
-  band, Blue 2 / Red 2 a second field touched at the same time. A field
-  touched by both bands appears in a blue and a red graph. Bars show the
-  carrier coloured by the detector output, a strip the output itself, and
-  each graph the time from the first burst to the colour. The header shows
-  the burst pattern of each band. `--all` keeps
-  the old view with one lane per input, `--replay FILE` plays a recording.
-  Rows 2 and 4 are named as counted on the board (mirrored against the
-  firmware order).
-* **Stream in game mode** (`IBC_GAME_STREAM`, receiver README, section 9).
-  The game firmware (game and colour display) sends the signal stream while
-  `plot_live.py` asks for it: compact A5 5D packets (edges only, checksum)
-  at 115200 baud between the log lines. Without the script, the output is
-  plain log text as before. `replay_detector.c` reads A5 5D; encoding all
-  10 ms recordings and decoding them gives identical samples.
-* Opening the port in `plot_live.py` no longer resets the board (RTS is
-  switched off before DTR).
-* **Found:** with both bands and many fields active at once, the single
-  decode task fell 0.9 s behind and the task watchdog reported it
-  (`rec/game_stream_both.bin`). Older test-mode recordings already show
-  150–360 ms. Not changed yet.
-
-### 2026-11-27: all 25 fields, purple challenge rule, pairs next to a second player
-
-* **Hardware.** All 25 fields work. Row 5 module 3 (GPIO 13) needed a new
-  module, new cables and a new connector; row 5 module 5 (GPIO 15) a new
-  module. The software swap of GPIO 13 and 46 is undone
-  (`IBC_RX_GPIO_LIST` as on the PCB), no field is disabled, and the game
-  layout is 12 blue, 12 red, 1 rainbow field again.
-* **Log names.** Logs name fields "row R module M" plus GPIO, not field
-  numbers (the field number is not the `IBC_n` net name on the PCB).
-* **Purple challenge.** Solved when one target shows red and the other blue
-  (either way round) or both show purple; a purple field counts as either
-  colour. The touches must overlap.
-* **Pairs next to a second player.** A second player with the other band
-  standing close couples into the fields: in `rec/all25_10ms_red2.bin` a
-  field touched with RED showed RED only 74 % of the touch. Pairs now ask
-  whether the band is present (detector holds that ID, 98 %) instead of
-  the single displayed colour. Side effect: with the other player very close,
-  a pair of the other colour may also log in.
-
-### 2026-11-25: two-hand login, mode button
-
-* **Two-hand login** (`receiver/main/game.c`). A pair, and the purple
-  challenge, now needs overlapping touches (seen from the raw carrier before
-  the colour is decoded) and each field's colour within the last
-  `GAME_PAIR_WINDOW_MS` = 400 ms. Before, both fields had to show their
-  colour in the same 10 ms poll, so a pair failed when one field showed its
-  colour a little later or dropped out briefly. Touching one field after the
-  other with one hand no longer logs in. Checked with a host simulation of
-  the game (scripted touches); not yet tested on the board.
-* **Mode button** on GPIO 3 (`GAME_BUTTON_GPIO`). Short press in the game:
-  new game. Hold for 5 s: switch to a colour display (yellow start wave;
-  every field shows red, blue or purple as detected) and back to the game
-  (green start wave). See the
-  [receiver README, section 10](receiver/README.md#10-the-memory-game).
-
-### 2026-11-23: 10 ms protocol, first 10 ms recordings, purple vote
-
-**Protocol: 10 ms bursts.** Marker, data and gap are now 10 ms instead of
-20 ms, and the random pause is 40–50 ms instead of 60–70 ms. A frame is
-80 ms, the packet period 120–130 ms (before: 160 ms and 220–230 ms), so
-the bands send about 8 packets per second instead of 4.4. The pause stays
-at least half a frame. The check in `common/ibc_protocol.h` became "pause ≥
-one data slot + 20 ms", which is 40 ms now and 60 ms for the old timing.
-Reflash all wristbands and the receiver together; a receiver does not
-decode bands with the other timing.
-
-**Hardware check with 10 ms (receiver in test mode, all 25 fields).**
-
-* 23 of 25 fields detect RED and BLUE. Fields 23 (row 5, module 3,
-  GPIO 46) and 25 (row 5, module 5, GPIO 15) read "carrier" all the time
-  and never show a colour, most likely a signal line without contact (the
-  internal pull-up is off, so an open input may read LOW). Field 23 is
-  switched off in the game (`GAME_DISABLED_FIELD_MASK`), field 25 not yet.
-* Field 16 (row 4, module 1) loses the signal for 1–2 s while it is held:
-  a contact problem at the electrode or cable, not a detection problem.
-* Field 11 (row 3, module 1) lights up together with field 1 (row 1,
-  module 1), with both bands: the two couple. Field 21 (row 5, module 1)
-  lit up while other fields were touched, probably from a forearm resting
-  on it.
-
-**Measured with 10 ms** (replay of the recordings with the same detector):
-
-| | 20 ms (v1) | 10 ms |
-|---|---|---|
-| BLUE, first colour (median / 90 % / max) | 254 / 304 / 477 ms | 80 / 169 / 284 ms |
-| BLUE, share of a held touch with colour shown (median / worst) | 92 % / 60 % | 96 % / 84 % |
-| RED, first colour (median, short taps) | ≈ 320 ms | ≈ 180 ms |
-| Received burst length | – | 88 % of the pulses 9–12 ms |
-
-* Single colours are about three times faster and drop out less.
-* With one band only, wrong colours appear sporadically, mainly on
-  fields 1 and 5 (strongly saturating / noisy) and while many fields carry
-  signal at once. The receiver often emits an echo pulse about 30 ms after
-  a burst. With 10 ms bursts this echo is as long as a burst and lands
-  where the other colour has a burst: a BLUE data burst, end burst and echo
-  together look like a RED packet. In v1 the echo (8–11 ms) was clearly
-  shorter than a 20 ms burst.
-* PURPLE from joint fits was slow with 10 ms: median 0.56 s, 90 % within
-  2.9 s, 23 of 27 touches; field 1 alternated red/blue for 6.7 s.
-
-**Purple vote** (`receiver/main/detector.c`, `purple_vote()`). PURPLE is
-now shown while a hold runs and each colour was confirmed at least
-`IBC_PURPLE_VOTE_COUNT` = 2 times within the last `IBC_PURPLE_VOTE_MS` =
-800 ms. Single packets and joint fits count, every confirmed packet once.
-A single joint fit alone no longer shows PURPLE.
-`IBC_PURPLE_VOTE_COUNT` = 0 restores the old behaviour: the replay output
-of all 35 recordings is then bit-identical to the detector before the
-change.
-
-| Replay | before | purple vote |
-|---|---|---|
-| `all25_10ms_purple`: PURPLE reached | 23 of 27 | 25 of 27 (the other two were no purple touches) |
-| median / 75 % / 90 % time to PURPLE | 556 / 1069 / 2912 ms | 465 / 599 / 1868 ms |
-| false PURPLE in the one-band 10 ms files | 1.4 s | 0.8 s (only while several fields were touched at once) |
-| false PURPLE in the v1 files | 0 | 0 |
-| v1 PURPLE, median | 0.4–0.5 s | 0.6–0.7 s |
-
-Recorded on the board with the vote firmware
-(`all25_10ms_purple_vote.bin`, one person, RED left hand, BLUE right
-hand): all 36 touches became PURPLE (the old detector on the same
-recording: 28). Fields one after another: 23 of 23, median 0.55 s, 90 %
-within 1.15 s, slowest 2.9 s. Before PURPLE, the field usually shows RED or
-BLUE for about half a second.
-
-Side effect: the body carries both signals. A person wearing both bands
-can now get PURPLE on a field touched with only one hand. With one band
-per player this does not occur.
-
-Tried and dropped:
-
-* One vote instead of two: faster (median 0.26 s), but sporadic wrong
-  single colours became more than 7 s of false PURPLE in one recording.
-* Rejecting single fits whose bursts coincide with the other colour's
-  confirmed packet and its echo window: removed almost none of the wrong
-  colours.
-
-**New recordings:** `receiver/rec/all25_10ms_tapseq.bin`, `_tapcheck`,
-`_red`, `_purple`, `_purple_vote` (described in
-[`receiver/rec/README.md`](receiver/rec/README.md)).
-
-**Still open:**
-
-* Test with two players, one band each: hands stacked on one field, and
-  shaking hands while one of them touches. The second player's signal has
-  to pass through the first player's hand, which weakens it.
-* Transmitter signal strength in software: maximum GPIO drive strength, and
-  tuning the carrier frequency to the resonance of the receiver LC circuit.
-  A push-pull output (second GPIO, inverted carrier) would need a second
-  electrode on the band.
-* Sporadic wrong single colours with one band on fields 1 and 5.
-* Fields 23 and 25: hardware repair.
+* **Both bands on one person.** The body carries both signals, so a person
+  wearing both wristbands can get PURPLE on a field touched with only one
+  hand. With one wristband per player this does not occur.
+* **Second player close to the board.** The other band couples into a
+  touched field and the displayed colour can flip. The game therefore
+  checks whether a band is present rather than which colour is shown
+  ([receiver README, section 10](receiver/README.md#10-the-memory-game)).
+* **Sporadic wrong colours.** With one band, strongly saturating or noisy
+  fields sometimes show the other colour for a moment: a receiver echo
+  about 30 ms after a burst can complete the other colour's pattern
+  ([receiver README, section 13](receiver/README.md#13-protocol-history-20-ms-v1-and-10-ms-bursts)).
+* **PURPLE latency.** PURPLE needs evidence of both bands and has a long
+  latency tail ([receiver README, section 7](receiver/README.md#7-performance)).
+* **Hardware.** The schematics of the transmitter and of the receiver
+  front-end are not part of this repository. The detector tolerances are
+  tuned to the prototype front-end; on new hardware, check them with
+  recordings (`receiver/tools/`).

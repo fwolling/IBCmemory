@@ -442,7 +442,7 @@ static void game_track_touches(const game_input_t input[GAME_MAX_FIELDS], TickTy
         /* Pairs: the card's band is present (held by the detector), not
          * only displayed. With both players close together the other
          * band couples in and the displayed single colour flips between
-         * red, blue and purple; rec/all25_10ms_red2.bin (red band, blue
+         * red, blue and purple; recording all25_10ms_red2 (red band, blue
          * player standing next to the board): RED displayed 74 % of the
          * touch time, RED held 98 %. */
         const uint8_t bits = s_inputs[field];

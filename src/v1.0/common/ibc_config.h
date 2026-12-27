@@ -28,8 +28,8 @@
  * start AND the end marker, e.g. 15 gives ON15 + OFF10 for both.
  *
  * Before 2026-11-23 the default was 20 ms everywhere with a 60..70 ms
- * pause ("protocol v1"). All recordings in receiver/rec/ use v1; replay
- * them with -DIBC_MARKER_MS=20 -DIBC_DATA_MS=20 -DIBC_GAP_MS=20
+ * pause ("protocol v1"). Recordings of v1 are replayed with
+ * -DIBC_MARKER_MS=20 -DIBC_DATA_MS=20 -DIBC_GAP_MS=20
  * -DIBC_PAUSE_MIN_MS=60 -DIBC_PAUSE_MAX_MS=70 (receiver/tools/README.md).
  * ------------------------------------------------------------------- */
 #ifndef IBC_MARKER_MS

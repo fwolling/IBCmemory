@@ -608,7 +608,7 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--port", help="serial port of the receiver")
     source.add_argument("--replay", metavar="FILE",
-                        help="play a recording (e.g. ../rec/*.bin) instead of reading a port")
+                        help="play a recording written with --save instead of reading a port")
     parser.add_argument("--start", type=float, default=0.0,
                         help="with --replay: start at this time of the recording [s]")
     parser.add_argument("--all", action="store_true",

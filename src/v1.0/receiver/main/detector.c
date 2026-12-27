@@ -14,8 +14,9 @@
  *
  * The protocol timing comes from ibc_config.h. The tolerances and the
  * front-end effects cited below (tails, echoes, flutter, saturation) were
- * measured with protocol v1 (20 ms bursts); all recordings in
- * receiver/rec/ use it.
+ * measured with protocol v1 (20 ms bursts). The recordings named below
+ * were made on the prototype board during development; they are not part
+ * of the published source.
  */
 #define EDGE_MS ((int)IBC_DET_EDGE_MS)
 #define TAIL_MS ((int)IBC_DET_TAIL_MS)
@@ -34,7 +35,7 @@
 #define WEAK_COVER_PERCENT IBC_DET_WEAK_COVER_PCT
 /* ...but a weakly covered fit must have QUIET gaps: weak contact shrinks
  * bursts, it does not add carrier. Fluttering strong contact (chopped ON
- * pieces) half-covered RED cores in blue-only recordings (rec/blue2.bin).
+ * pieces) half-covered RED cores in blue-only recordings (recording blue2).
  * Measured weak blue frames leak at most 2 ms into a gap (early start). */
 #define WEAK_GAP_ON_MS IBC_DET_WEAK_GAP_ON_MS
 #define MAX_ECHO_MS IBC_DET_MAX_ECHO_MS
@@ -109,7 +110,7 @@ static bool off_region(const detector_t *d, int a, int b, int kind,
     /* Every internal gap must be visibly quiet for at least a third of its
      * length. With strong contact the receiver flutters (chopped 10..30 ms
      * ON pieces); a gap filled completely by them is no evidence and made
-     * blue-only recordings fit RED and PURPLE (rec/blue2.bin). Real gaps,
+     * blue-only recordings fit RED and PURPLE (recording blue2). Real gaps,
      * even with maximum stretch, keep >= 5 ms quiet. */
     if ((b - a - (int)high) * 3 < (b - a)) return false;
     if (high <= MAX_ECHO_MS) return true;
@@ -311,7 +312,7 @@ static void analyse(detector_t *d, uint32_t hold)
         for (int i = 0; i < count[id]; ++i) {
             const int s = c[id][i].start;
             const unsigned max_gap_on = c[id][i].strict ? UINT32_MAX : WEAK_GAP_ON_MS;
-            /* Echo shadow (rec/all25_red.bin, 2026-11-21): ~30 ms after the
+            /* Echo shadow (recording all25_red, 2026-11-21): ~30 ms after the
              * last burst the receiver often emits an 8..11 ms echo. Together
              * with the other ID's own bursts (its data + end burst, or echo +
              * its NEXT start + data) that spells the opposite colour as a
@@ -460,12 +461,12 @@ static void raw_sample(detector_t *d, bool signal)
  * default). With firm contact the receiver output often runs into
  * 0.7..1.0 s of continuous carrier right after a valid frame, or flutters
  * (chopped 10..40 ms ON pieces with 0.1..2 ms gaps), mostly on GPIO42
- * (rec/red1.bin, rec/blue2.bin). That swallows 2..3 frames, so the LED
+ * (recording red1, recording blue2). That swallows 2..3 frames, so the LED
  * blinked off although the player kept touching. Nothing can be decoded
  * there; this is activity but NOT fresh identity evidence. While
  * >= SAT_DENSE_PERCENT of the last SAT_WINDOW_MS carry carrier, the
  * remaining hold time is frozen, for at most SAT_FREEZE_MAX_MS per episode
- * (GPIO42 latches for 0.7..3.4 s, often ~2.5 s, rec/blue3.bin).
+ * (GPIO42 latches for 0.7..3.4 s, often ~2.5 s, recording blue3).
  * It never creates a colour and affects SINGLE IDs only.
  * Purple always expires and is never renewed by density alone.
  */
@@ -476,11 +477,11 @@ _Static_assert(SAT_WINDOW_MS < DET_HISTORY_MS, "window must fit the history");
 
 /* Purple vote (IBC_PURPLE_VOTE_COUNT, 2026-11-23). With the 10 ms protocol
  * purple from joint fits was slow although the bursts arrive at full length
- * (9..12 ms): rec/all25_10ms_purple.bin, median 0.56 s, p90 2.9 s, R1M1
+ * (9..12 ms): recording all25_10ms_purple, median 0.56 s, p90 2.9 s, R1M1
  * alternated red/blue for 6.7 s. A joint fit must pass the phase, overlap,
  * whole-signal and handoff checks for both bands at once; most attempts
  * fail there. Strongly saturated blue also formed sporadic joint fits
- * (rec/all25_10ms_tapseq.bin, R1M1: 0.8 s false purple). Purple now needs
+ * (recording all25_10ms_tapseq, R1M1: 0.8 s false purple). Purple now needs
  * repeated evidence of both bands instead: each confirmed at least
  * IBC_PURPLE_VOTE_COUNT times within IBC_PURPLE_VOTE_MS, from single
  * packets or joint fits. Replay, 2 votes in
@@ -541,7 +542,7 @@ uint8_t detector_feed(detector_t *d, bool signal, uint32_t hold_samples)
      * red/blue/red for ~0.2 s before purple. Keep the displayed colour while
      * it is still being received (confirmed within one max packet period
      * plus IBC_STICKY_COLOUR_MS); switch only when it stopped. Replay: B<->R
-     * flicker before purple 23 -> 2 (rec/all25_purple2.bin), purple timing and
+     * flicker before purple 23 -> 2 (recording all25_purple2), purple timing and
      * all single-colour recordings unchanged. Simulated handoff red->blue on
      * the same module: median +3 ms, 90 % within 150 ms, max unchanged. */
     unsigned id = d->latest_id;

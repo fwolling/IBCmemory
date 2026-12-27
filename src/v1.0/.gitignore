@@ -21,11 +21,8 @@
 receiver/tools/replay
 receiver/tools/simulate
 
-# Manual code backups in rec/ (older versions are in the git history)
-receiver/rec/*.c.*
-receiver/rec/*.h.*
-receiver/rec/*.py.*
-receiver/rec/sdkconfig.*
+# Own signal recordings (plot_live.py --save), see receiver/tools/README.md
+receiver/rec/
 
 # Python
 __pycache__/

@@ -1,7 +1,7 @@
 /* Host replay: feed a plot_live.py recording through main/detector.c,
  * bit-exact as on the receiver. Build and run from receiver/:
  *   cc -O2 -I main -I ../common -o tools/replay tools/replay_detector.c main/detector.c
- *   tools/replay rec/all25_red.bin [channel]
+ *   tools/replay recording.bin [channel]
  * Prints every change of the detector output and a per-channel summary.
  * Reads the packet formats
  *   A5 5D: edges only (game firmware, stream on request; see main/main.c),

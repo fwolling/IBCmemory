@@ -5,15 +5,18 @@ Run from anywhere:
     python3 docs/make_figures.py
 
 Needs numpy, matplotlib and a C compiler (cc). The protocol timing is read
-from common/ibc_config.h. The receiver figures use recordings from
-receiver/rec/ and run the real detector through
-receiver/tools/replay_detector.c and receiver/tools/simulate_detector.c,
-so every figure matches the code it documents.
+from common/ibc_config.h. The receiver figures run the real detector
+through receiver/tools/replay_detector.c and
+receiver/tools/simulate_detector.c, so every figure matches the code it
+documents.
 
-All recordings were made with protocol v1 (20 ms bursts, 60..70 ms pause).
-Figures of recordings therefore use the v1 timing (V1 below) and replay
-them with a detector compiled for v1; the transmitter, alias and latency
-figures use the timing configured in common/ibc_config.h.
+The figures of recorded signals (rx_packets, rx_sampling, rx_template_fit,
+rx_artifacts, rx_pulse_widths, rx_timeline) need the development
+recordings in receiver/rec/, which are not part of the published source;
+without them these figures are kept as they are. The recordings were made
+with protocol v1 (20 ms bursts, 60..70 ms pause), so these figures use the
+v1 timing (V1 below) and a detector compiled for v1. The transmitter,
+alias and latency figures use the timing configured in common/ibc_config.h.
 """
 from pathlib import Path
 import re
@@ -630,12 +633,15 @@ def main():
     fig_tx_train()
     fig_tx_spectrum()
     fig_superposition()
-    fig_rx_packets()
-    fig_rx_sampling()
-    fig_rx_template_fit()
-    fig_rx_artifacts()
-    fig_rx_pulse_widths()
-    fig_rx_timeline()
+    if (REC / "all25_red.bin").exists():
+        fig_rx_packets()
+        fig_rx_sampling()
+        fig_rx_template_fit()
+        fig_rx_artifacts()
+        fig_rx_pulse_widths()
+        fig_rx_timeline()
+    else:
+        print(f"No recordings in {REC}: keeping the figures of recorded signals.")
     fig_rx_latency()
     fig_rx_alias()
 

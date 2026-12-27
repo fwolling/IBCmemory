@@ -81,9 +81,10 @@ Internal structure, in call order:
 | `confirm()` | record a confirmed packet, set its hold, track the latest colour |
 | `private_after()` | handoff protection: new private activity of the previous colour (6.5) |
 
-Comments in `detector.c` refer to recordings in `../rec/` that motivated
-each rule. Every change to the detector should be checked against all of
-them with `tools/replay_detector.c` (see [`../tools/README.md`](../tools/README.md)).
+Comments in `detector.c` name the recordings of the prototype board that
+motivated each rule (not part of this repository). Check every change to
+the detector against recordings of your own hardware with
+`tools/replay_detector.c` (see [`../tools/README.md`](../tools/README.md)).
 
 ## `game.h` / `game.c`
 

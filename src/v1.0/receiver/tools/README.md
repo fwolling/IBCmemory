@@ -33,10 +33,13 @@ Works with every firmware mode except test mode with text output:
 ```sh
 python3 -m venv .venv && .venv/bin/pip install pyserial matplotlib
 .venv/bin/python plot_live.py --port /dev/ttyACM0 --fullscreen            # band view, full screen
-.venv/bin/python plot_live.py --port /dev/ttyACM0 --save ../rec/my.bin    # view and record
+.venv/bin/python plot_live.py --port /dev/ttyACM0 --save ../rec/touch.bin # view and record
 .venv/bin/python plot_live.py --port /dev/ttyACM0 --all                   # one lane per input
-.venv/bin/python plot_live.py --replay ../rec/all25_10ms_purple_vote.bin  # play a recording
+.venv/bin/python plot_live.py --replay ../rec/touch.bin                   # play a recording
 ```
+
+Keep own recordings in `receiver/rec/` (create the folder first). The
+folder is ignored by git, and the replay examples below use it.
 
 | Option | Default | Meaning |
 |--------|---------|---------|
@@ -119,21 +122,26 @@ packets (sequence gaps) and the decoder backlog reported by the firmware.
 
 ## `replay_detector.c` – bit-exact replay
 
-The detector is compiled with the packet timing of `common/ibc_config.h`.
-**All recordings in `../rec/` use protocol v1** (20 ms bursts and gaps,
-60–70 ms pause, see the receiver README, section 13), so build the replay
-tool with the v1 timing to read them:
+The detector is compiled with the packet timing of `common/ibc_config.h`,
+so the replay tool must be built with the timing the recording was made
+with:
 
 ```sh
 cd receiver
-V1="-DIBC_MARKER_MS=20 -DIBC_DATA_MS=20 -DIBC_GAP_MS=20 -DIBC_PAUSE_MIN_MS=60 -DIBC_PAUSE_MAX_MS=70"
-cc -O2 $V1 -I main -I ../common -o tools/replay tools/replay_detector.c main/detector.c
-tools/replay rec/all25_red.bin          # all inputs
-tools/replay rec/all25_red.bin 5        # only input index 5 (field 6)
+cc -O2 -I main -I ../common -o tools/replay tools/replay_detector.c main/detector.c
+tools/replay rec/touch.bin              # all inputs
+tools/replay rec/touch.bin 5            # only input index 5 (field 6)
 ```
 
-(In zsh write `${=V1}` instead of `$V1`.) Recordings of the 10 ms protocol
-need a replay tool built without these flags.
+For recordings of protocol v1 (20 ms bursts and gaps, 60–70 ms pause, see
+the receiver README, section 13), add the v1 timing:
+
+```sh
+V1="-DIBC_MARKER_MS=20 -DIBC_DATA_MS=20 -DIBC_GAP_MS=20 -DIBC_PAUSE_MIN_MS=60 -DIBC_PAUSE_MAX_MS=70"
+cc -O2 $V1 -I main -I ../common -o tools/replay tools/replay_detector.c main/detector.c
+```
+
+(In zsh write `${=V1}` instead of `$V1`.)
 
 Output: one line per change of the detector output, then a summary per
 input:
@@ -151,8 +159,7 @@ A5 5D (game mode), A5 5C (test mode), A5 5B (5 inputs) and A5 5A (2 inputs). Cha
 0-based input indices (field number − 1).
 
 **Use it as a regression test.** Before and after any change to the
-detector or its tolerances, replay all recordings (with the v1 build above)
-and compare:
+detector or its tolerances, replay all recordings and compare:
 
 ```sh
 for f in rec/*.bin; do tools/replay "$f" > "/tmp/before_$(basename $f).txt"; done
@@ -183,14 +190,14 @@ percentiles, and the total time a wrong colour was shown. A single colour
 shown on the way to purple does not count as wrong.
 
 The channel is ideal apart from the stretch: no noise, echoes, saturation or
-flutter. Use the recordings and the replay tool for those.
+flutter. Use recordings of real hardware and the replay tool for those.
 
 ## Recording formats
 
 All tools read the stream packets described in the receiver README,
 section 9: A5 5C (test mode) with N inputs and ceil(N/8) bytes per
-sample, and A5 5D (game mode, edges only, with a checksum). Older
-recordings in `../rec/` use A5 5B (5 inputs, 1 byte per sample) or A5 5A
-(2 inputs, 4-bit samples). A recording is the raw byte stream, so it can
+sample, and A5 5D (game mode, edges only, with a checksum). Recordings
+of early prototype firmware use A5 5B (5 inputs, 1 byte per sample) or
+A5 5A (2 inputs, 4-bit samples). A recording is the raw byte stream, so it can
 also contain boot messages and, in game mode, the log lines; the readers
 resynchronise on the `A5` magic byte.

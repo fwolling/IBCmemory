@@ -32,10 +32,10 @@ line.
 > receiver.** The receiver's templates are built from the same constants;
 > a band with a different timing will not be recognised.
 
-The default changed on 2026-11-23 from 20 ms to 10 ms bursts and gaps
-(pause 60–70 → 40–50 ms). The design rule is a random pause of at least
-half a frame. The recordings in `receiver/rec/` use the old timing
-("protocol v1"); the host tools build it with
+An earlier version of the protocol ("protocol v1") used 20 ms bursts and
+gaps with a 60–70 ms pause; the current default is 10 ms with a 40–50 ms
+pause. The design rule is a random pause of at least half a frame. The
+host tools build v1 with
 `-DIBC_MARKER_MS=20 -DIBC_DATA_MS=20 -DIBC_GAP_MS=20 -DIBC_PAUSE_MIN_MS=60 -DIBC_PAUSE_MAX_MS=70`
 (receiver README, section 13).
 

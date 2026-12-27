@@ -1,4 +1,4 @@
-# IBC transmitter (wristband)
+# Transmitter (wristband)
 
 Firmware for the wristband, an **ESP32-C6**. The band repeats one short
 packet that identifies its colour (RED or BLUE). Every packet is sent as
@@ -34,10 +34,12 @@ generates the carrier in hardware. The CPU only prepares the next packet.
 The LED of the band's own colour is switched on at start-up and stays on,
 so you can see at a glance how a band was flashed.
 
-The analog coupling (electrode, any series components) is hardware and not
-part of this repository. The firmware only assumes that GPIO 21 driving a
-125 kHz square wave puts enough signal into the body for the receiver
-front-end.
+On the prototype, GPIO 21 drives an LC tank resonator (7.2 mH, 200 pF)
+that boosts the 3.3 V carrier to about 12 V. The signal electrode touches
+the skin, the ground electrode faces the environment (see the
+[main README](../../../README.md); the schematics are not part of this
+repository). The firmware only assumes that GPIO 21 driving a 125 kHz
+square wave puts enough signal into the body for the receiver front-end.
 
 ## 2. Build, flash, choose the colour
 
@@ -111,10 +113,10 @@ uniformly in 1 ms steps from `IBC_PAUSE_MIN_MS` to `IBC_PAUSE_MAX_MS`
 120–130 ms. The mean packet rate is 8 packets per second. The design rule
 is a pause of at least half a frame (here 40 ms for the 80 ms frame).
 
-Until 2026-11-23 the default was 20 ms bursts and gaps with a 60–70 ms
-pause (period 220–230 ms, "protocol v1"). A pause of half a frame would
-have meant a period of at least 240 ms, too slow to show a colour within
-500–600 ms. The receiver README, section 13, compares both versions.
+An earlier version of the protocol used 20 ms bursts and gaps with a
+60–70 ms pause (period 220–230 ms, "protocol v1"). A pause of half a frame
+would have meant a period of at least 240 ms, too slow to show a colour
+within 500–600 ms. The receiver README, section 13, compares both versions.
 
 Why random:
 
