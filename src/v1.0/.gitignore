@@ -1,0 +1,36 @@
+# ESP-IDF: build directories
+**/build/
+**/build_*/
+
+# Automatically downloaded components (restored from dependencies.lock)
+**/managed_components/
+
+# Generated local SDK configuration (settings live in sdkconfig.defaults)
+**/sdkconfig
+**/sdkconfig.old
+
+# Editor settings and caches
+.vscode/
+.idea/
+.cache/
+*.code-workspace
+*.swp
+*.swo
+
+# Host tools: compiled binaries (build commands in receiver/tools/README.md)
+receiver/tools/replay
+receiver/tools/simulate
+
+# Own signal recordings (plot_live.py --save), see receiver/tools/README.md
+receiver/rec/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Operating system
+.DS_Store
+._*
+Thumbs.db
